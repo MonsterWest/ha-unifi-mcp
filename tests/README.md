@@ -10,4 +10,4 @@ The 0.3.0 test run used the pinned UniFi Network MCP 0.60.0 release on Linux x86
 
 From a clean checkout on Linux with Python 3.13, uv, Docker and OpenSSL use `bash scripts/check.sh`. The read-only audit subset is `AUDIT_ONLY=1 bash scripts/check.sh`. Tests bind loopback ports 13337, 15443 and 15444. They skip UID changes for the local test server.
 
-The Docker build, actual GitHub runner and push, Supervisor installation and update UI, ARM execution, OAuth and live gateway writes require deployment verification. The workflow includes the Docker build and import test before publishing a candidate. Review the Actions result before first use.
+The [initial GitHub verification job](https://github.com/MonsterWest/ha-unifi-mcp/actions/runs/50451611979) passed, including the Docker build and import check. An actual automated upgrade, ARM runtime, OAuth and live gateway operations require separate deployment verification. The Actions workflow runs the Docker build before publishing a candidate.

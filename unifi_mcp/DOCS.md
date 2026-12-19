@@ -1,43 +1,129 @@
-# Installation, migration and access
+# UniFi Network MCP setup
 
-## Moving from local 0.1.0
+Home Assistant OS keeps the MCP server running when you close your laptop. Enable **Start on boot** after setup so it returns when the host restarts. Home Assistant's **MCP Client** connects to the app internally. Home Assistant's **Model Context Protocol** server gives your AI client an authenticated URL. A separate HA-MCP add-on is optional.
 
-Home Assistant treats the repository installation as a new app because the repository changes its ID and internal hostname. Keep your Git URL stable for future updates.
+## Check your installation
 
-1. Make a Home Assistant backup and retain its recovery key. Save the existing gateway IPv4 address, site ID, verified fingerprint and View Only account details privately. Replace any password previously exposed in chat or a screenshot. Never paste the password or a webhook into a repository or support request.
-2. Stop the old local **UniFi Network MCP (read-only)** app and disable its start on boot. Keep it installed for rollback. Disable its **Model Context Protocol Client** entry under **Settings → Devices & services** to avoid duplicate names. Leave the separate HA-MCP server, its webhook and other MCP clients alone.
-3. Install the new repository app as described in the repository README. Re-enter the saved settings in its Configuration tab. Keep **Allow writes** off. Save and start. Wait for the read-only startup check and discovery messages.
-4. Accept the newly discovered **Model Context Protocol Client** in Devices & services. Under **Settings → System → AI → Model Context Protocol → Main URL → gear**, keep **Expose all AI tools** off and select only the new UniFi entry. Keep **Require an administrator account** and **Read-only** on. Recheck this selection after migration because the internal toolset ID changes.
-5. Keep your existing Claude UniFi connector pointing at the external Nabu Casa HTTPS address ending in `/api/mcp`. Refresh the connector and start a fresh chat. Ask Claude to use only UniFi Network to list adopted devices by model and status. Compare one device to UniFi Network. A startup check alone does not verify your login.
-6. Test the existing HA-MCP connector separately. When satisfied remove the obsolete local entry and app. Disable Samba if you used it solely to install 0.1.0.
+On your phone or computer, open **Settings → System → Repairs → ⋮ → System information**. Check these three fields in the Home Assistant Core section before installing.
 
-## First setup without 0.1.0
+| Field | Required value |
+| --- | --- |
+| Installation type | Home Assistant OS (Home Assistant Operating System) |
+| Core version | 2026.12.0 or newer. The separate OS version has its own numbering. |
+| CPU architecture | `amd64` for 64-bit Intel or AMD, or `aarch64` for 64-bit ARM |
 
-Use the private IPv4 address of the UniFi OS console, HTTPS port 443 and the internal Network site ID, usually `default`. With the fingerprint empty, starting the app prints the certificate SHA-256 then stops without logging in. Verify the entire fingerprint independently against the trusted console certificate. Enter it along with a dedicated local-only account with **Network View Only**. Remove unrelated app permissions such as InnerSpace management. Save and start, then follow steps 4 and 5. If needed, add a custom Claude connector using the external HA main URL and Home Assistant OAuth. Keep port 3000 internal. No router forwarding is needed.
+The app runs on the Home Assistant host. Your phone, tablet or laptop is just the client. Examples include a Green, Yellow, Raspberry Pi 4 or 5 running 64-bit HAOS, an x86-64 mini PC running HAOS directly, or an HAOS virtual machine. Keep the host and any VM awake for continuous access. ARM64 dependencies have been checked, and physical ARM testing is pending.
 
-## One write switch
+**On a NAS or home server**, check how you deployed Home Assistant. An HAOS virtual machine includes Supervisor and the Apps page. A Home Assistant Container installation managed through Docker or Compose lacks those features. Container users can host [sirkirby's server](https://github.com/sirkirby/unifi-mcp) separately. This wrapper does not target legacy Core-only or Supervised installations, or 32-bit systems.
 
-**Settings → Apps → UniFi Network MCP → Configuration → Allow writes** is the only access switch in the app. Save and restart the app after changing it. The new policy applies once it restarts. Reload its MCP Client entry and refresh the connector if you still see cached tools.
+[Check system information](https://www.home-assistant.io/more-info/system-information/) · [Compare installation types](https://www.home-assistant.io/installation/)
 
-- **Off by default** — only the read operations from the installed Network MCP manifest are registered. Indirect execution and batch helpers are omitted. The upstream read-only policy is also active.
-- **On** — every Network operation in the upstream eager catalog is registered, including create, update, delete and destructive operations. This includes firewall and VLAN edits, radio and port changes, reboots and operations that can erase data or disconnect you. The upstream preview and confirmation protocol remains active. Enabling access does not itself issue a device command.
-- **After updates** — new operations follow the current switch. With writes on, newly published write tools can become available immediately after installation. Review changes before updating. The older 0.2.0 limited-write preference never turns on full writes automatically.
+## Check your UniFi console
 
-### One-time connection setup
+This package expects UniFi OS with the Network application on HTTPS port 443. A standalone Network Server on port 8443, a cloud Site Manager URL or a DNS name will not work in the gateway field.
 
-1. The main UniFi username and password remain required. Your existing View Only account can stay here. For writes, you can provide a separate local account with the necessary Network permissions in the optional write fields. If left blank, the app uses the main account in both modes. View Only credentials cannot make changes. Use a dedicated account with only the needed permissions.
-2. The optional Network API key is for operations that require UniFi's Integration API, including certain firewall zone changes. It is available in both modes when configured. Protect it like a password. The switch gates the app's operations, not the account's intrinsic controller permissions. Features also depend on gateway hardware and firmware.
-3. Once the app is in read-only mode, configure the native HA Main URL for only this UniFi toolset. Keep **Expose all AI tools** off and **Require an administrator account** on. Clear HA's own **Read-only** option once if you want the app switch to control writes. Leaving that filter on blocks writes on the main URL even when the app permits them. This choice affects every client of that main URL. The separate HA-MCP webhook stays unchanged. Individual toolset URLs ignore the Main URL options.
-4. In Claude keep per-call approval enabled for actions, especially execution and batch helpers. The server requires a preview and a matching single-use token within five minutes for Network changes. A token proves a preview was generated. Claude can request and submit the token itself, so keep human review enabled in your client.
-5. Start by requesting only a preview of a device rename. Instruct Claude to stop before confirmation. Verify the name stays unchanged in UniFi. For emergency shutoff, stop the app and disable or revoke the write credentials. For routine use, turn **Allow writes** off, save and restart.
+If you already have the local preview, read **Moving from a local install** below before starting.
 
-### Updates
+## 1. Install the app
 
-Check **Settings → System → Updates**. The GitHub workflow checks stable releases of sirkirby's Network server every four hours. Once tests pass it publishes the new app version to your repository. Select it in HA, read the upstream version in the release notes, back up and install. Keep the same repository URL and app slug. Settings and the internal token stay under Supervisor's app data. No routine ZIP transfer, new OAuth connector or running laptop is required.
+In **Settings → Apps → Install app → ⋮ → Repositories**, add the following address and confirm. You can also [open the repository dialog directly](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FMonsterWest%2Fha-unifi-mcp).
 
-## Recovery
+```text
+https://github.com/MonsterWest/ha-unifi-mcp
+```
 
-- If the certificate changes, independently confirm the replacement before updating the fingerprint. Never disable TLS checks.
-- For failed discovery, verify the app starts, the repository folder is named `unifi_mcp`, discovery was accepted and the old client is disabled. The app gets its internal hostname from Supervisor.
-- If the first migration fails, stop the new app, disable its client, start the old one, enable its client and reselect the original toolset with Read-only on. Restore the backup if needed.
-- For a later failed upgrade, stop the app and restore the previous app and data from your backup. Check write mode and permissions before reconnecting.
+Install **UniFi Network MCP** from the new repository. Allow time for the local build. Keep automatic updates off while evaluating it.
+
+## 2. Verify the console before signing in
+
+1. In the app's **Configuration** tab, enter the **UniFi gateway** as a private IPv4 address, for example `192.168.1.1`. Omit `https://`, the port and any path. Set **Network site ID** to the internal site name, usually `default`.
+2. Leave the fingerprint, credentials and key blank. Leave **Allow writes** off. Save and start the app.
+3. Open **Log**. The app prints `Certificate inspection only` and a SHA-256 fingerprint, then exits. No login occurs.
+4. On a trusted device, inspect the certificate for the same console on port 443 using an independently trusted connection or compare it with a known-good certificate record. In the certificate viewer, open the leaf certificate and find its SHA-256 fingerprint. Match **all 64 hexadecimal characters**. Spaces, colons and letter case do not matter. Do not rely on the log alone. Stop if the identity is uncertain or the values differ.
+5. Enter the verified value under **Gateway SHA-256 certificate fingerprint**. Keep the same gateway address.
+
+## 3. Give the app read access
+
+In UniFi Network, open **Admins** and add a dedicated local account. Restrict it to local access and grant **Network → View Only**. Remove unrelated application permissions where available. Use a unique password. [UniFi admin guide](https://help.ui.com/hc/en-us/articles/28692158912279-Adding-Admins-in-UniFi)
+
+In **Configuration**, enter the local account under **UniFi username** and **UniFi password**. Leave the two write fields and the API key empty for the first test. Save and start the app.
+
+Look for **PASS**, **writes disabled** and **Discovery sent** in **Log**. PASS verifies the app's internal authentication and tool list. Your first live query tests the UniFi account. Once setup succeeds, enable **Start on boot**.
+
+## 4. Connect Home Assistant
+
+1. In **Settings → Devices & services**, confirm the discovered **Model Context Protocol Client** for `unifi-network-mcp`. Discovery supplies the internal URL and bearer token automatically. Keep port 3000 internal.
+2. Open **Settings → System → AI**. If the **Model Context Protocol** card offers **Enable**, select it. Find `unifi-network-mcp` under **Individual URLs**. If you just enabled the server, review the Main URL settings now. By default it may expose all available toolsets to authorized administrators. Restrict it to the sets you intend to share.
+3. Choose one route below. Copy the URL for that route. Use the external HTTPS address for a cloud client, for example the remote address supplied by Home Assistant Cloud. A cloud client cannot reach `homeassistant.local` or a private LAN IP directly.
+
+**If you already use the Main URL for other tools**, copy the **Individual URL** beside `unifi-network-mcp` for a separate connector. Leave the existing Main URL settings alone. The individual URL requires an administrator account and ignores the Main URL filters, including Read-only. Keep **Allow writes** off in the app. Copy the URL from your own installation because its suffix depends on the repository.
+
+**If the Main URL is dedicated to UniFi**, open its gear. Turn **Expose all AI tools** off. Select only `unifi-network-mcp`. Turn **Require an administrator account** and **Read-only** on. Submit and copy the **Main URL** ending in `/api/mcp`. These choices affect every client using that URL. A separate HA-MCP webhook can keep its existing configuration.
+
+The URL selects a toolset. It does not limit the underlying Home Assistant account's other permissions. Only authorize clients you trust. [Home Assistant MCP URL and access options](https://www.home-assistant.io/integrations/mcp_server/)
+
+## 5. Connect Claude and test a live read
+
+1. In Claude on the web, open **Connectors → Add → Add custom connector**. Name it **UniFi Network** and paste the Home Assistant HTTPS URL you just chose. Select **Add**.
+2. If prompted, select **Sign in now** and **Use Claude's published identity**. Add the connector, select **Connect** and sign in through Home Assistant. Enter UniFi credentials only in the app configuration. Keep approval prompts enabled.
+3. In a fresh chat, enable just this connector and ask the following.
+
+> Use the UniFi Network connector to call unifi_list_devices now. Return model, status and firmware for adopted devices. Omit MAC addresses, serial numbers and IPs. If the call fails, tell me which step failed. Make no changes.
+
+Expand the tool call. A client may add a prefix to its name. Compare one model and status with UniFi Network. A response from memory or a list of available tools does not verify connectivity. If you use another assistant, follow [Home Assistant's client instructions](https://www.home-assistant.io/integrations/mcp_server/) with the same URL and test.
+
+## Optional Network API key
+
+Basic device inventory works with the local account. Some tools, including DPI application lookups and certain firewall zone changes, also use the Network Integration API.
+
+1. Open **UniFi Network → Integrations** on the target console. On some versions, look under **Settings → Control Plane → Integrations** or **Settings → API Keys**. Select **Create New API Key**. Use a dedicated key with the least access available. [UniFi local API guidance](https://help.ui.com/hc/en-us/articles/31228198640023-External-Hotspot-API-for-Authorization-Clients)
+2. Copy the key privately to **Settings → Apps → UniFi Network MCP → Configuration → UniFi Network API key (optional)**. Retain the local username, password and verified fingerprint. Save and restart.
+3. With writes still off, ask the assistant to call `unifi_list_dpi_categories` with a limit of 3. Inspect the actual result for success. This tests an API-key-only operation. Device inventory alone cannot validate the key.
+
+The configured key is passed to the server in both modes and can have privileges independent of the local login. Revoke unused keys. Never send one to a chat, issue, workflow or webhook.
+
+## Optional write access
+
+**One switch exposes the entire upstream Network catalog.** This includes firewall edits, VLAN changes, deletes, reboots and operations that could disconnect you. The app has no per-operation allowlist in this mode. Make backups and ensure you have another way to manage the network before enabling it.
+
+1. Keep the primary account View Only. Add a separate local account under **Write username** and **Write password**, with only the Network permissions you intend to grant. Fill both or leave both blank. With both blank, the app reuses the main account. A View Only login cannot perform session writes. API key permissions are separate.
+2. Require human approval for every action in your AI client, including general execution and batch helpers. If your client cannot enforce this, keep writes off. A five-minute single-use preview token ties a confirmation to the tool and arguments. An assistant can request and submit that token itself.
+3. If using a UniFi-only **Main URL**, clear Home Assistant's **Read-only** filter once to let the app switch control write availability. Keep the administrator requirement on. Avoid changing a shared Main URL. Individual URLs already ignore this filter.
+4. Under **Settings → Apps → UniFi Network MCP → Configuration**, turn on **Allow writes**, save and restart. Check the log for the active mode. Reload the MCP Client entry and refresh the assistant's connector if needed.
+5. First test a preview only. Substitute the name of a test device in the prompt below. Check in UniFi that its name stays unchanged.
+
+> Preview renaming my test device to Lab Switch. Use confirm=false. Show the proposed change, omit the token and stop. Do not confirm, execute a batch or change anything.
+
+To return to read-only, **turn Allow writes off, save and restart**. Confirm the log says **writes disabled**, refresh the client and restore the Main URL's Read-only filter if desired. If anything unexpected happens, stop the app immediately and revoke the relevant account access and API key.
+
+## Updates and recovery
+
+In **Settings → System → Updates**, read the changelog and back up the app and data before installing. Repository updates retain settings, including write mode. New tools follow that mode. Turn writes off and restart before upgrading if you want to inspect changes first. After the update, check the log and repeat the live inventory test.
+
+The app version differs from the upstream Python package version. The repository checks for eligible stable PyPI releases every four hours. A release may be delayed by failed checks or repository refresh timing. [Check build status](https://github.com/MonsterWest/ha-unifi-mcp/actions/workflows/updates.yml). To roll back a failed update, stop the app, restore the previous app and data from a trusted backup, then recheck credentials and write mode.
+
+## Moving from a local install
+
+Back up Home Assistant and keep the recovery key safe. Privately retain your gateway, site, verified fingerprint and credentials. The repository installation has a different internal hostname and its own app data.
+
+1. Stop the local preview, turn off its **Start on boot** and disable only its MCP Client entry. Keep both available temporarily for rollback.
+2. Install and configure the repository app as above. Select its new toolset on a dedicated Main URL or recopy the new Individual URL. An old URL containing `mcp-local_unifi_mcp` points to the local app.
+3. Verify a live read through the new connector. Test any existing HA-MCP connector separately. Then remove the old local app and its old MCP Client entry. Keep the shared MCP Client integration and other entries. Stop Samba if it was only needed for the original file transfer.
+4. If migration fails, stop the new app, disable its entry, restart the old app and re-enable its entry. Restore the previous URL or tool selection in read-only mode.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| No app in the store | Check the repository URL, Core version, OS type and CPU architecture. Refresh the store. |
+| App stops immediately | A blank fingerprint triggers inspection only. For a mismatch, verify the new certificate independently before saving anything. |
+| Cannot reach gateway | Check private IPv4 routing and TCP 443 from the HA host, including VLAN firewall rules. |
+| One 401 before PASS | The startup test deliberately tries an unauthenticated request. Repeated errors after startup need investigation. |
+| PASS but no discovery | Look in Devices & services for an existing, ignored or disabled MCP Client entry. Check for Discovery sent and review Supervisor logs locally. |
+| Login fails on first query | Verify the local credentials, site ID, Network role and selected console. Stop repeated attempts while troubleshooting. |
+| Claude shows other tools or no UniFi tools | Check the URL and tool selection, reload the correct MCP Client entry and reconnect in a fresh chat. Test with only the UniFi connector enabled. |
+| Inventory works but DPI fails | Check the local Network key, scope, firmware and application version. Test the key separately. |
+| Writes missing or denied | Check the running mode, Main URL filter, cached tools, account permissions and any required API key. |
+| OAuth sign-in fails | Check external HTTPS reachability and the exact URL. Follow Home Assistant's OAuth guidance before retrying. |
+
+[Report a problem](https://github.com/MonsterWest/ha-unifi-mcp/issues/new/choose) with versions, architecture and a short redacted error. Never attach full logs, private URLs, configuration exports or credentials. For security concerns, see the [security policy](https://github.com/MonsterWest/ha-unifi-mcp/blob/main/SECURITY.md).

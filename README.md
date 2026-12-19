@@ -1,39 +1,72 @@
 # UniFi Network MCP for Home Assistant OS
 
-Version 0.3.0 · Community app · amd64 and aarch64 · Home Assistant Core 2026.12 or newer
+**Keep UniFi MCP available when your laptop is asleep.** Ask Claude or another compatible AI assistant which switch ports are running at 100 Mbps or whether an access point is online.
 
-This repository packages [sirkirby/unifi-mcp](https://github.com/sirkirby/unifi-mcp) for Home Assistant OS. It runs the original Network MCP Python package. One **Allow writes** switch selects either the read catalog or the full Network catalog. New operations follow this setting on updates. See [setup and migration](unifi_mcp/DOCS.md). No UniFi or Home Assistant secrets belong in this repository.
+[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FMonsterWest%2Fha-unifi-mcp)
 
-## First installation from the ZIP
+[Setup guide](unifi_mcp/DOCS.md) · [Example prompts](#try-it) · [Security](SECURITY.md) · [Changelog](unifi_mcp/CHANGELOG.md) · [Report a problem](https://github.com/MonsterWest/ha-unifi-mcp/issues/new/choose)
 
-1. Create a dedicated GitHub repository with a stable URL. Home Assistant must be able to clone it. A public repository containing only these source files is the simplest option. Adding a README when creating the repository gives it a default branch.
-2. Extract the ZIP at the repository root. Include the hidden folder `.github/workflows/`. Check that `repository.yaml` sits beside `unifi_mcp/`, with no extra enclosing directory. Uploading only the ZIP or copying the folder through Samba will not activate repository updates.
-3. Commit these files to your default branch. A mobile option is to open a GitHub Codespace in Safari on the new repository, upload the ZIP into the workspace using the Explorer menu and run the commands below from its root. The unzip command replaces the starter README. Use only a new repository. Check the staged filenames before pushing.
+## Why we built it
 
-```sh
-unzip -o UniFi-MCP-HAOS-0.3.0.zip
-git add -- .github/workflows/updates.yml .gitignore README.md repository.yaml scripts tests unifi_mcp
-git diff --cached --name-only
-git commit -m "Install UniFi Network MCP for HAOS 0.3.0"
-git push
-```
+We wanted to check our network from a phone without leaving a MacBook running all day. Home Assistant OS was already running around the clock, so we used it to host the MCP server. With **Start on boot** enabled, the server also comes back after a host restart. For remote use, Home Assistant and your gateway need to be online and your AI client needs a secure route to Home Assistant.
 
-4. In GitHub Actions, check that **UniFi MCP checks and updates** passes for the first commit. The workflow must be enabled and the publishing job must be permitted to push to the default branch. It uses GitHub's temporary job token. No personal token, gateway address, HA password or webhook is needed. Respect repository protections. If direct pushes are blocked, a maintainer must review and merge the files separately.
-5. In HA go to **Settings → Apps → Install app → ⋮ → Repositories**, add the repository URL, then install **UniFi Network MCP** from this repository. Follow [the migration and setup guide](unifi_mcp/DOCS.md) before starting it. Keep automatic installation off.
+This community app packages [sirkirby's UniFi Network MCP server](https://github.com/sirkirby/unifi-mcp). MCP stands for Model Context Protocol. The upstream project provides the network tools. This repository handles installation, certificate checks, discovery, access settings and updates on Home Assistant OS. It covers **UniFi Network** only.
 
-## How releases work
+## Will it run on my Home Assistant?
 
-- GitHub Actions checks every four hours, at minute 23 UTC. Scheduling and HA repository refresh can add delay. It checks the stable Python distribution of the Network server on PyPI. It excludes pre-releases, yanked files and releases without wheels. It does not follow Git commits, other UniFi projects or GitHub tags lacking a published package.
-- When there is no upgrade, it checks the existing runtime lock for known vulnerabilities and verifies wheel availability. A security finding stops the job and needs maintainer review. Check GitHub Actions notifications for failures. A dependency advisory alone does not trigger a new HA version.
-- For a newer release, a read-only job resolves pinned wheel hashes, increments the app patch version, writes release notes and runs the checks in [tests](tests/README.md). The HA app version and Python package version are separate. The app changelog links to the exact upstream version. No manually maintained tool list or new wrapper release from the developer is needed for compatible packages. Pushes and pull requests test the committed version only.
-- On success a separate runner independently regenerates the candidate from the same source commit. It must match the tested digest. It pushes only the app configuration, dependency lock and changelog, with no force push. It does not install the candidate packages in the publishing job. If a build fails, metadata changes, or the branch moves, check Actions and rerun after resolving the cause.
-- Home Assistant reads the version from `unifi_mcp/config.yaml`. Review the changelog, take a backup and install from **Settings → System → Updates**. This builds locally from source. Routine updates retain the same repository ID, app options and data. If write mode was on, expect it to remain on. Turn it off before upgrading if desired.
-- To check now, use **Actions → UniFi MCP checks and updates → Run workflow** on the default branch. A manual run can publish a tested newer version. With no newer release it runs the full checks without publishing. Scheduled workflows can be disabled after 60 days of inactivity in a public repo. Re-enable the workflow in Actions if needed.
+This app is designed for **Home Assistant Operating System (HAOS)** with **Home Assistant Core 2026.12.0 or newer**. It relies on the Supervisor included with HAOS for installation, discovery and updates. Check the installation type first, even if you recognize your device below.
 
-## Security and maintenance
+| Where Home Assistant runs | Can I use this app? |
+| --- | --- |
+| Home Assistant Green or Yellow | Yes, with 64-bit HAOS. |
+| Raspberry Pi 4 or 5 | Yes, with the 64-bit HAOS image. |
+| Intel or AMD mini PC, NUC or home server | Yes, with x86-64 HAOS installed directly. |
+| Virtual machine on a server, PC or NAS | Yes, if the guest runs 64-bit HAOS. Keep the host and VM running. |
+| Home Assistant Container (Docker or Compose) | No. Container lacks the Supervisor app store. You can run the [upstream MCP server](https://github.com/sirkirby/unifi-mcp) separately. |
+| Legacy standalone Core, Supervised or 32-bit installations | Outside this project's support scope. |
 
-Keep write access to this GitHub repository tightly controlled. Anyone able to change its code can influence future installations. Tests and pinned hashes do not establish the trustworthiness of newly published upstream code. Keep app auto-update off and review the diff before installing. No HA credentials are used in CI. The Python base image receives upstream fixes on rebuild.
+**Check your system** under **Settings → System → Repairs → ⋮ → System information**. Look for Home Assistant OS, Core 2026.12.0 or newer and either `amd64` (x86-64) or `aarch64` (64-bit ARM). The minimum version refers to Core, separate from the OS version.
 
-The current app uses a small build-time patch to aiounifi 95. It uses Python's standard JSON decoder for its three affected imports and removes the runtime dependency on orjson following PYSEC-2026-4403 through 4406. The hash-verified wheel is adapted locally, its license retained and its RECORD regenerated. Subsequent aiounifi versions use their own dependencies and must pass the audit and build checks. The patch applies only to the app. It leaves HA Core and the upstream Network MCP package unchanged.
+These examples describe platform compatibility. We tested the app on x86-64 with a simulated gateway and checked ARM64 dependency availability. Testing on physical ARM devices is still pending. [Home Assistant installation types](https://www.home-assistant.io/installation/) · [Find system information](https://www.home-assistant.io/more-info/system-information/)
 
-References: [HA repositories](https://contributors.home-assistant.io/apps/guides/repository/) · [HA updates](https://www.home-assistant.io/common-tasks/os/) · [MCP server](https://www.home-assistant.io/integrations/mcp_server/) · [MCP client](https://www.home-assistant.io/integrations/mcp/) · [GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+## What else do I need?
+
+- **Internet access during installation** for the local build.
+- **A UniFi OS console** reachable from Home Assistant at a private IPv4 address over HTTPS on port 443. Start with a dedicated local account with Network **View Only** access. A separate API key is optional.
+- **An AI client** that can use Home Assistant's MCP server. Cloud clients need a reachable HTTPS URL, for example through Home Assistant Cloud. Tool results may include private network data that goes to the AI provider.
+
+Install this Home Assistant **app** (formerly called an add-on) from the Apps page. No HACS, Samba, GitHub account or separate computer is required.
+
+## Install
+
+1. Use the badge above and confirm **Add**. Alternatively, open **Settings → Apps → Install app → ⋮ → Repositories** and add `https://github.com/MonsterWest/ha-unifi-mcp`.
+2. Find **UniFi Network MCP** in the store and select **Install**. Leave **Allow writes** off.
+3. Follow the [setup guide](unifi_mcp/DOCS.md) to verify the gateway certificate, enter local credentials, accept discovery and connect your client. **The first start stops after printing the certificate fingerprint.** This is expected.
+
+Already using the local preview? Read [Moving from a local install](unifi_mcp/DOCS.md#moving-from-a-local-install) first.
+
+## Try it
+
+Use a fresh chat with just the UniFi connector enabled. Expand the tool call and check one result against UniFi Network.
+
+> Use the live UniFi tools to list adopted devices by model, status and firmware. Omit IP addresses, MAC addresses and serial numbers. Make no changes.
+
+| What to check | Ask your assistant |
+| --- | --- |
+| Wired links | Show active switch ports negotiating below 1 Gbps. Include the reported speed. Skip disconnected ports. |
+| Wi-Fi | Count wireless clients per access point. Omit client names and identifiers. |
+| Network health | Summarize the current network health and identify any missing data. Separate reported issues from guesses. |
+
+## Can it change my network?
+
+**Allow writes is off by default.** The app registers only upstream operations marked for reading and omits indirect execution helpers. Keep a View Only account for an independent permission boundary.
+
+Turning on the single switch exposes the full upstream Network catalog, including deletes, firewall changes and reboots. Actual access depends on your credentials, API key and controller. An AI client can complete both preview and confirmation. Keep human approval enabled and review the [write access instructions](unifi_mcp/DOCS.md#optional-write-access) first.
+
+## Updates and support
+
+The repository checks for stable releases of [unifi-network-mcp on PyPI](https://pypi.org/project/unifi-network-mcp/) every four hours. Passing candidates get a new app version. Review and install it in **Settings → System → Updates**. Check the [changelog](unifi_mcp/CHANGELOG.md) for the exact upstream version. Scheduling, build failures and repository refreshes can delay availability.
+
+[Common problems](unifi_mcp/DOCS.md#troubleshooting) · [Test coverage](tests/README.md) · [Contributing](CONTRIBUTING.md) · [Release process](MAINTAINING.md) · [Workflow runs](https://github.com/MonsterWest/ha-unifi-mcp/actions/workflows/updates.yml)
+
+Independent community project maintained by [MonsterWest](https://github.com/MonsterWest). The [MIT license](LICENSE) covers this wrapper. Upstream software and dependencies retain their own licenses. The project has no official affiliation with Ubiquiti, Home Assistant, Anthropic or the upstream maintainers.
