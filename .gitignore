@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv*/
+.env*
+*.token
+options.json
+*.pem
+*.key
+*.log
+.DS_Store
+
+.ruff_cache/

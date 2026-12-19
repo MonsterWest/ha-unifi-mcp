@@ -1,0 +1,30 @@
+name: UniFi Network MCP
+version: "0.3.0"
+slug: unifi_mcp
+description: UniFi Network MCP with one switch for full Network write access
+arch: [amd64, aarch64]
+homeassistant: "2026.12.0"
+startup: application
+boot: auto
+init: true
+discovery: [mcp]
+options:
+  gateway: ""
+  site: default
+  username: ""
+  password: ""
+  certificate_sha256: ""
+  write_access: false
+  write_username: ""
+  write_password: ""
+  network_api_key: ""
+schema:
+  gateway: str
+  site: str
+  username: str
+  password: password
+  certificate_sha256: str
+  write_access: bool
+  write_username: str
+  write_password: password
+  network_api_key: password

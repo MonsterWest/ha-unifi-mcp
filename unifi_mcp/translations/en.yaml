@@ -1,0 +1,28 @@
+configuration:
+  gateway:
+    name: UniFi gateway
+    description: Private IPv4 address only. The app uses HTTPS on port 443.
+  site:
+    name: Network site ID
+    description: Usually default. Use the internal ID.
+  username:
+    name: UniFi username
+    description: Local UniFi account. Use View Only here if supplying a separate write account.
+  password:
+    name: UniFi password
+    description: Keep this password out of GitHub and chat.
+  certificate_sha256:
+    name: Gateway SHA-256 certificate fingerprint
+    description: Leave blank to inspect without logging in. Verify independently before saving.
+  write_access:
+    name: Allow writes
+    description: Enables every upstream Network operation, including deletes, reboots and firewall changes. Save and restart to apply.
+  write_username:
+    name: Write username (optional)
+    description: Optional. Leave both write fields blank to reuse the main login. View Only accounts cannot make changes.
+  write_password:
+    name: Write password (optional)
+    description: Only used in write mode. This account must also be able to read devices.
+  network_api_key:
+    name: UniFi Network API key (optional)
+    description: Only needed for tools that require an integration key. The write switch still applies.
