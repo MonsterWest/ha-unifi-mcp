@@ -1,3 +1,9 @@
+## 0.3.1
+
+- Updates UniFi Network MCP from 0.60.0 to [0.60.2](https://pypi.org/project/unifi-network-mcp/0.60.2/).
+- Uses the new upstream tool catalog. Your Allow writes setting is retained and applies to newly added tools.
+- [Upstream release notes](https://github.com/sirkirby/unifi-mcp/releases)
+
 ## 0.3.0
 
 - Packages sirkirby's UniFi Network MCP 0.60.0. No new upstream release is required for this wrapper change.
