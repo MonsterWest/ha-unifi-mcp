@@ -29,7 +29,11 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r scripts/uv.txt
       - id: candidate
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python scripts/update.py --latest
+        env:
+          # Scheduled runs take the newest release once it has gone this long with nothing newer.
+          # A manual run takes the newest release at once.
+          MIN_AGE_DAYS: ${{ github.event_name == 'schedule' && '3' || '0' }}
+        run: python scripts/update.py --latest --min-age-days "$MIN_AGE_DAYS"
       - name: Validate release
         env:
           AUDIT_ONLY: ${{ github.event_name == 'schedule' && steps.candidate.outputs.changed == 'false' && '1' || '0' }}

@@ -1,5 +1,5 @@
 name: UniFi Network MCP
-version: "0.3.1"
+version: "0.4.0"
 slug: unifi_mcp
 description: Run UniFi Network MCP on your always-on Home Assistant host. Read-only by default.
 url: "https://github.com/MonsterWest/ha-unifi-mcp"
