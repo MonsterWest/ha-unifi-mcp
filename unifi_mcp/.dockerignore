@@ -1,6 +1,7 @@
 *
 !requirements.txt
 !run.py
+!tool_catalog.py
 !Dockerfile
 !prepare_wheels.py
 !install.sh

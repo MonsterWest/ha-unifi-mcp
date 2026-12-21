@@ -19,22 +19,20 @@ import httpx2 as httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from tool_catalog import NAME, classify
+
 DATA = Path("/data")
 PORT = 3000
+# A gateway that restarts with the host, as after a power cut, takes minutes to answer.
+GATEWAY_WAIT = 900
+GATEWAY_RETRY = 10
 DIST = distribution("unifi-network-mcp")
 CATALOG = json.loads(
     DIST.read_text("tools_manifest.json")
     or DIST.locate_file("unifi_network_mcp/tools_manifest.json").read_text()
 )
-DOMAIN = set(CATALOG["module_map"])
-READS = {
-    item["name"]
-    for item in CATALOG["tools"]
-    if item["name"] in DOMAIN
-    and item.get("permission_action") == "read"
-    and item.get("annotations", {}).get("readOnlyHint") is True
-}
-WRITES = DOMAIN - READS
+READS, WRITES, _ = classify(CATALOG)
+DOMAIN = READS | WRITES
 SUPERVISOR = "http://supervisor"
 PRIVATE = [
     ipaddress.ip_network(x) for x in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12")
@@ -95,6 +93,32 @@ async def certificate(host, port=443):
         writer.close()
 
 
+async def reach_gateway(host, wait):
+    # Retry only the certificate read. No login is attempted until the pin matches.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    waiting = False
+    while True:
+        try:
+            presented = await certificate(host)
+        except (OSError, TimeoutError):
+            if loop.time() >= deadline:
+                raise SetupError(
+                    "Cannot reach gateway HTTPS. Check LAN IP, routing and port 443."
+                )
+            if not waiting:
+                print(
+                    f"Gateway not reachable yet. Retrying for up to {wait // 60} minutes.",
+                    flush=True,
+                )
+                waiting = True
+            await asyncio.sleep(GATEWAY_RETRY)
+        else:
+            if waiting:
+                print("Gateway reachable. Continuing startup.", flush=True)
+            return presented
+
+
 def internal_token():
     path = DATA / "mcp.token"
     if not path.exists():
@@ -111,11 +135,7 @@ def internal_token():
 def server_env(opts, host, fp, token):
     if not opts.get("username", "").strip() or not opts.get("password"):
         raise SetupError("Set the dedicated local UniFi username and password.")
-    if (
-        not READS
-        or not WRITES
-        or not all(re.fullmatch("unifi_[a-z0-9_]+", x) for x in DOMAIN)
-    ):
+    if not READS or not WRITES or not all(NAME.fullmatch(x) for x in DOMAIN):
         raise SetupError("Invalid upstream tool manifest.")
     enabled = can_write(opts)
     prefix = "write_" if enabled and opts.get("write_username", "").strip() else ""
@@ -282,12 +302,8 @@ async def main():
     )
     opts = json.loads((DATA / "options.json").read_text())
     host, fp = validate(opts)
-    try:
-        presented = await certificate(host)
-    except (OSError, TimeoutError):
-        raise SetupError(
-            "Cannot reach gateway HTTPS. Check LAN IP, routing and port 443."
-        )
+    # A configured app waits for a gateway that is still starting. First-time inspection fails fast.
+    presented = await reach_gateway(host, GATEWAY_WAIT if fp else 0)
     if not fp:
         print(
             "Certificate inspection only. No login attempted. SHA-256 =",

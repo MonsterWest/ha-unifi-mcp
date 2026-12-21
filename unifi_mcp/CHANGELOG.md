@@ -1,3 +1,10 @@
+## 0.4.0
+
+- Waits up to 15 minutes for the gateway at startup. After a power cut the Home Assistant host often starts before the gateway, and the app used to stop at the first failed check. Turn on **Watchdog** too, so Home Assistant restarts the app if it stops with an error.
+- Scheduled update checks take the newest upstream release only after three days with nothing newer. Upstream often replaces a release within hours. A manual workflow run still takes the newest release at once.
+- Each update entry now lists added, removed and reclassified tools. They are read from the hash-verified upstream package without running it.
+- No upstream change. This version packages UniFi Network MCP 0.60.2.
+
 ## 0.3.1
 
 - Updates UniFi Network MCP from 0.60.0 to [0.60.2](https://pypi.org/project/unifi-network-mcp/0.60.2/).

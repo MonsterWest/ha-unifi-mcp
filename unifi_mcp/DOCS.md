@@ -1,6 +1,6 @@
 # UniFi Network MCP setup
 
-Home Assistant OS keeps the MCP server running when you close your laptop. Enable **Start on boot** after setup so it returns when the host restarts. Home Assistant's **MCP Client** connects to the app internally. Home Assistant's **Model Context Protocol** server gives your AI client an authenticated URL. A separate HA-MCP add-on is optional.
+Home Assistant OS keeps the MCP server running when you close your laptop. Enable **Start on boot** and **Watchdog** after setup so it returns when the host restarts. Home Assistant's **MCP Client** connects to the app internally. Home Assistant's **Model Context Protocol** server gives your AI client an authenticated URL. A separate HA-MCP add-on is optional.
 
 ## Check your installation
 
@@ -48,7 +48,7 @@ In UniFi Network, open **Admins** and add a dedicated local account. Restrict it
 
 In **Configuration**, enter the local account under **UniFi username** and **UniFi password**. Leave the two write fields and the API key empty for the first test. Save and start the app.
 
-Look for **PASS**, **writes disabled** and **Discovery sent** in **Log**. PASS verifies the app's internal authentication and tool list. Your first live query tests the UniFi account. Once setup succeeds, enable **Start on boot**.
+Look for **PASS**, **writes disabled** and **Discovery sent** in **Log**. PASS verifies the app's internal authentication and tool list. Your first live query tests the UniFi account. Once setup succeeds, enable **Start on boot** and **Watchdog**.
 
 ## 4. Connect Home Assistant
 
@@ -98,9 +98,11 @@ To return to read-only, **turn Allow writes off, save and restart**. Confirm the
 
 ## Updates and recovery
 
-In **Settings → System → Updates**, read the changelog and back up the app and data before installing. Repository updates retain settings, including write mode. New tools follow that mode. Turn writes off and restart before upgrading if you want to inspect changes first. After the update, check the log and repeat the live inventory test.
+In **Settings → System → Updates**, read the changelog and back up the app and data before installing. Each entry lists the tools an update adds, removes or reclassifies. Repository updates retain settings, including write mode. New tools follow that mode. Turn writes off and restart before upgrading if you want to inspect changes first. After the update, check the log and repeat the live inventory test.
 
-The app version differs from the upstream Python package version. The repository checks for eligible stable PyPI releases every four hours. A release may be delayed by failed checks or repository refresh timing. [Check build status](https://github.com/MonsterWest/ha-unifi-mcp/actions/workflows/updates.yml). To roll back a failed update, stop the app, restore the previous app and data from a trusted backup, then recheck credentials and write mode.
+The app version differs from the upstream Python package version. The repository checks for stable PyPI releases every four hours. It takes the newest one after three days with nothing newer, because upstream often replaces a release within hours. A release may also be delayed by failed checks or repository refresh timing. [Check build status](https://github.com/MonsterWest/ha-unifi-mcp/actions/workflows/updates.yml). To roll back a failed update, stop the app, restore the previous app and data from a trusted backup, then recheck credentials and write mode.
+
+After a power cut the Home Assistant host usually starts before the gateway. A configured app keeps checking the gateway for up to 15 minutes before it stops, and **Log** shows it waiting. No login is attempted until the certificate fingerprint matches. With **Watchdog** on, Home Assistant restarts the app if it stops with an error.
 
 ## Moving from a local install
 
@@ -117,7 +119,7 @@ Back up Home Assistant and keep the recovery key safe. Privately retain your gat
 | --- | --- |
 | No app in the store | Check the repository URL, Core version, OS type and CPU architecture. Refresh the store. |
 | App stops immediately | A blank fingerprint triggers inspection only. For a mismatch, verify the new certificate independently before saving anything. |
-| Cannot reach gateway | Check private IPv4 routing and TCP 443 from the HA host, including VLAN firewall rules. |
+| Cannot reach gateway | A configured app retries for 15 minutes first. Check private IPv4 routing and TCP 443 from the HA host, including VLAN firewall rules. |
 | One 401 before PASS | The startup test deliberately tries an unauthenticated request. Repeated errors after startup need investigation. |
 | PASS but no discovery | Look in Devices & services for an existing, ignored or disabled MCP Client entry. Check for Discovery sent and review Supervisor logs locally. |
 | Login fails on first query | Verify the local credentials, site ID, Network role and selected console. Stop repeated attempts while troubleshooting. |

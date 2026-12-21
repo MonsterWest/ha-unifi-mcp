@@ -134,6 +134,49 @@ async def simulate(writes):
             except run.SetupError:
                 continue
             raise AssertionError("invalid gateway accepted")
+        attempts = []
+
+        async def starting(host, port=443):
+            # A gateway that restarted with the host refuses, times out, then answers.
+            attempts.append(host)
+            if len(attempts) == 1:
+                raise ConnectionRefusedError
+            if len(attempts) == 2:
+                raise TimeoutError
+            return fp
+
+        with (
+            mock.patch.object(run, "certificate", starting),
+            mock.patch.object(run, "GATEWAY_RETRY", 0),
+        ):
+            assert await run.reach_gateway("192.168.50.1", 60) == fp
+            assert attempts == ["192.168.50.1"] * 3
+            # With no wait allowed, one failed attempt ends startup.
+            attempts.clear()
+            try:
+                await run.reach_gateway("192.168.50.1", 0)
+            except run.SetupError as e:
+                assert "Cannot reach gateway" in str(e)
+            else:
+                raise AssertionError("unreachable gateway accepted")
+            assert len(attempts) == 1
+        waits = []
+
+        async def record(host, wait):
+            waits.append(wait)
+            return fp
+
+        # Only a configured app waits. First-time inspection fails fast.
+        for pin, expected in (("", 0), ("0" * 64, run.GATEWAY_WAIT)):
+            (run.DATA / "options.json").write_text(
+                json.dumps(dict(opts, certificate_sha256=pin))
+            )
+            with mock.patch.object(run, "reach_gateway", record):
+                try:
+                    await run.main()
+                except run.SetupError as e:
+                    assert pin and "No login attempted" in str(e)
+            assert waits.pop() == expected
         (run.DATA / "options.json").write_text(
             json.dumps(dict(opts, certificate_sha256="0" * 64))
         )
