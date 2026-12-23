@@ -1,3 +1,12 @@
+## 0.4.1
+
+- Updates UniFi Network MCP from 0.60.2 to [0.62.1](https://pypi.org/project/unifi-network-mcp/0.62.1/).
+- Tool catalog: 105 read and 113 write operations.
+  - New helper tools, available while Allow writes is on: `unifi_change`, `unifi_disrupt`, `unifi_read`
+  - Removed: `unifi_batch`, `unifi_batch_cancel`, `unifi_batch_status`, `unifi_execute`
+- Your Allow writes setting is retained and applies to newly added tools.
+- [Upstream release notes](https://github.com/sirkirby/unifi-mcp/releases)
+
 ## 0.4.0
 
 - Waits up to 15 minutes for the gateway at startup. After a power cut the Home Assistant host often starts before the gateway, and the app used to stop at the first failed check. Turn on **Watchdog** too, so Home Assistant restarts the app if it stops with an error.
