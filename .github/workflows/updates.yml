@@ -33,7 +33,9 @@ jobs:
           # Scheduled runs take the newest release once it has gone this long with nothing newer.
           # A manual run takes the newest release at once.
           MIN_AGE_DAYS: ${{ github.event_name == 'schedule' && '3' || '0' }}
-        run: python scripts/update.py --latest --min-age-days "$MIN_AGE_DAYS"
+          # If upstream never pauses that long, stop waiting once the app is this far behind.
+          MAX_BEHIND_DAYS: ${{ github.event_name == 'schedule' && '7' || '0' }}
+        run: python scripts/update.py --latest --min-age-days "$MIN_AGE_DAYS" --max-behind-days "$MAX_BEHIND_DAYS"
       - name: Validate release
         env:
           AUDIT_ONLY: ${{ github.event_name == 'schedule' && steps.candidate.outputs.changed == 'false' && '1' || '0' }}

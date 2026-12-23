@@ -93,9 +93,43 @@ async def test():
                 "unifi_update_device_radio",
                 "unifi_create_network",
                 "unifi_delete_network",
-                "unifi_execute",
-                "unifi_batch",
             } <= names
+            # Shared 0.7.0 replaced the run-anything helpers with one helper per effect.
+            typed = {"unifi_read", "unifi_change", "unifi_disrupt"}
+            assert typed <= names or {"unifi_execute", "unifi_batch"} <= names
+            if typed <= names:
+                assert not {"unifi_execute", "unifi_batch"} & names
+                for name in typed:
+                    hint = _format_tool(mapped[name], None).annotations.read_only_hint
+                    assert hint is (name == "unifi_read"), name
+                assert "Lab-Switch" in await invoke(
+                    "unifi_read", tool="unifi_list_devices"
+                )
+                # A helper refuses any tool of another effect before it reaches the gateway.
+                reboot = {
+                    "tool": "unifi_reboot_device",
+                    "arguments": {"mac_address": "02:00:00:00:00:01", "confirm": True},
+                }
+                rename = {
+                    "tool": "unifi_rename_device",
+                    "arguments": {
+                        "mac_address": "02:00:00:00:00:01",
+                        "name": "Never applied",
+                        "confirm": True,
+                    },
+                }
+                for helper, call in (
+                    ("unifi_read", reboot),
+                    ("unifi_read", rename),
+                    ("unifi_change", reboot),
+                    ("unifi_disrupt", rename),
+                ):
+                    refused = await invoke(helper, **call)
+                    assert "wrong_tool" in refused, (helper, refused)
+                    assert "Nothing was sent" in refused, (helper, refused)
+                # The right helper still demands a preview first.
+                assert "preview_required" in await invoke("unifi_change", **rename)
+                print("HA typed helper checks passed")
             for name, change in (
                 ("unifi_rename_device", {"name": "New name"}),
                 ("unifi_set_device_led", {"led_state": "off"}),
@@ -128,6 +162,10 @@ async def test():
                 "unifi_rename_device",
                 "unifi_reboot_device",
                 "unifi_execute",
+                "unifi_batch",
+                "unifi_read",
+                "unifi_change",
+                "unifi_disrupt",
                 "unifi_create_network",
                 "unifi_delete_network",
             ]:
@@ -139,7 +177,7 @@ async def test():
                             "confirm": True,
                         },
                     }
-                    if name == "unifi_execute"
+                    if name in ("unifi_execute", "unifi_change", "unifi_disrupt")
                     else {}
                 )
                 denied = await s.call_tool(name, arguments)
