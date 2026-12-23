@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import unittest
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -121,6 +121,66 @@ class UpdateTests(unittest.TestCase):
         for days, expected in ((0, "0.10.0"), (2, "0.10.0"), (3, None), (30, None)):
             with responses(payload):
                 self.assertEqual(update.latest(days, NOW), expected)
+
+    def test_cap_on_falling_behind(self):
+        a, b, c = update.parts(self.old)
+        first, second, third = (f"{a}.{b}.{c + n}" for n in (1, 2, 3))
+
+        def payload(*days_ago):
+            releases = {self.old: 40, first: days_ago[0], second: days_ago[1]}
+            if len(days_ago) > 2:
+                releases[third] = days_ago[2]
+            return json.dumps(
+                {
+                    "info": {"name": update.PACKAGE},
+                    "releases": {
+                        version: [
+                            {
+                                "yanked": False,
+                                "packagetype": "bdist_wheel",
+                                "upload_time_iso_8601": (
+                                    NOW - timedelta(days=age)
+                                ).isoformat(),
+                            }
+                        ]
+                        for version, age in releases.items()
+                    },
+                }
+            ).encode()
+
+        def pick(body, cap):
+            with responses(body):
+                return update.latest(3, NOW, max_behind_days=cap)
+
+        # Upstream keeps releasing: the newest is two hours old, the oldest unpackaged eight days.
+        busy = payload(8, 2, 2 / 24)
+        self.assertIsNone(pick(busy, 0))
+        # Past the cap, the newest release that has stood for a day is taken, not the newest.
+        self.assertEqual(pick(busy, 7), second)
+        # Six days behind is still within the cap.
+        self.assertIsNone(pick(payload(6, 2, 2 / 24), 7))
+        # Releases from the last day are skipped: only the first has stood long enough.
+        self.assertEqual(pick(payload(8, 0.5, 2 / 24), 7), first)
+        # A quiet newest release wins over the cap.
+        self.assertEqual(pick(payload(8, 4), 7), second)
+        # Already on the newest release, which is too young: nothing to wait for.
+        with responses(
+            json.dumps(
+                {
+                    "info": {"name": update.PACKAGE},
+                    "releases": {
+                        self.old: [
+                            {
+                                "yanked": False,
+                                "packagetype": "bdist_wheel",
+                                "upload_time_iso_8601": NOW.isoformat(),
+                            }
+                        ]
+                    },
+                }
+            ).encode()
+        ):
+            self.assertIsNone(update.latest(3, NOW, max_behind_days=7))
 
     def test_too_young_release_changes_nothing(self):
         with (

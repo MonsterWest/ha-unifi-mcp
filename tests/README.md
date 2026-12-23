@@ -15,6 +15,12 @@ The 0.4.0 test run used UniFi Network MCP 0.60.2 with Python 3.13.18, and Home A
 - Simulating a 0.60.3 update twice from clean copies produced the same digest and a changelog entry reporting 105 read and 113 write operations with no tool changes. This used uv 0.11.32 instead of the pinned 0.13.15. That synthetic bump is excluded from this release.
 - Both architectures resolved and pip-audit 2.10.1 reported no known vulnerabilities. The Docker image was not built in this run, and a real power cut was not tested.
 
+A later run covered the seven-day cap and upstream's move from `unifi_execute` and `unifi_batch` to `unifi_read`, `unifi_change` and `unifi_disrupt` in unifi-mcp-shared 0.7.0.
+
+- Seventeen updater tests passed without network access.
+- The smoke test passed three starts on UniFi Network MCP 0.60.2 and again on 0.62.1, installed from a rehearsed lock. On 0.62.1 it checked that each helper refuses a tool of another effect before anything reaches the gateway. The previous test failed on 0.62.1, as expected.
+- The Docker image was not built in this run.
+
 From a clean checkout on Linux with Python 3.13, uv, Docker and OpenSSL use `bash scripts/check.sh`. The read-only audit subset is `AUDIT_ONLY=1 bash scripts/check.sh`. Tests bind loopback ports 13337, 15443 and 15444. They skip UID changes for the local test server.
 
 The [initial GitHub verification job](https://github.com/MonsterWest/ha-unifi-mcp/actions/runs/50451611979) passed, including the Docker build and import check. An actual automated upgrade, ARM runtime, OAuth and live gateway operations require separate deployment verification. The Actions workflow runs the Docker build before publishing a candidate.

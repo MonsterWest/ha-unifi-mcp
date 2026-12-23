@@ -65,7 +65,7 @@ Turning on the single switch exposes the full upstream Network catalog, includin
 
 ## Updates and support
 
-The repository checks for stable releases of [unifi-network-mcp on PyPI](https://pypi.org/project/unifi-network-mcp/) every four hours and takes the newest one after three days with nothing newer. Passing candidates get a new app version. Review and install it in **Settings → System → Updates**. Check the [changelog](unifi_mcp/CHANGELOG.md) for the exact upstream version and any added, removed or reclassified tools. Scheduling, build failures and repository refreshes can delay availability.
+The repository checks for stable releases of [unifi-network-mcp on PyPI](https://pypi.org/project/unifi-network-mcp/) every four hours and takes the newest one after three days with nothing newer. If upstream never pauses that long, it stops waiting once the app is seven days behind. Passing candidates get a new app version. Review and install it in **Settings → System → Updates**. Check the [changelog](unifi_mcp/CHANGELOG.md) for the exact upstream version and any added, removed or reclassified tools. Scheduling, build failures and repository refreshes can delay availability.
 
 [Common problems](unifi_mcp/DOCS.md#troubleshooting) · [Test coverage](tests/README.md) · [Contributing](CONTRIBUTING.md) · [Release process](MAINTAINING.md) · [Workflow runs](https://github.com/MonsterWest/ha-unifi-mcp/actions/workflows/updates.yml)
 

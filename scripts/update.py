@@ -26,6 +26,7 @@ FILES = "https://files.pythonhosted.org/"
 MANIFEST = "unifi_network_mcp/tools_manifest.json"
 MAX_BYTES = 20_000_000
 MAX_LISTED = 20
+SETTLE_DAYS = 1
 SEMVER = r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})"
 
 
@@ -41,11 +42,14 @@ def current():
     return pin
 
 
-def latest(min_age_days=0, now=None):
-    """Return the newest stable release, or None while it is younger than min_age_days.
+def latest(min_age_days=0, now=None, max_behind_days=0):
+    """Return the stable release to package next, or None while it is too soon.
 
-    Waiting for the newest release to age, instead of taking an older one, means a
-    release that upstream replaces within the window is never packaged.
+    The newest release is taken once it has gone min_age_days with nothing newer,
+    so one that upstream replaces within the window is never packaged. If upstream
+    never pauses that long, the app would fall behind without limit, so once the
+    oldest unpackaged release is max_behind_days old, the newest release that has
+    stood for SETTLE_DAYS is taken instead.
     """
     with urllib.request.urlopen(PYPI + "/json", timeout=30) as r:
         info = json.load(r)
@@ -60,16 +64,34 @@ def latest(min_age_days=0, now=None):
             uploaded[version] = max(
                 datetime.fromisoformat(f["upload_time_iso_8601"]) for f in wheels
             )
+    now = now or datetime.now(timezone.utc)
     newest = max(uploaded, key=parts)
-    age = (now or datetime.now(timezone.utc)) - uploaded[newest]
-    if age < timedelta(days=min_age_days):
-        print(
-            f"Holding back {newest}: published {age.days} days ago, "
-            f"taken after {min_age_days} days with nothing newer.",
-            file=sys.stderr,
-        )
-        return None
-    return newest
+    if now - uploaded[newest] >= timedelta(days=min_age_days):
+        return newest
+    pinned = parts(current())
+    waiting = {v: t for v, t in uploaded.items() if parts(v) > pinned}
+    if (
+        max_behind_days
+        and waiting
+        and now - min(waiting.values()) >= timedelta(days=max_behind_days)
+    ):
+        settled = [
+            v for v, t in waiting.items() if now - t >= timedelta(days=SETTLE_DAYS)
+        ]
+        if settled:
+            choice = max(settled, key=parts)
+            print(
+                f"Taking {choice}: the app is {max_behind_days} days behind and "
+                f"{newest} is still too new.",
+                file=sys.stderr,
+            )
+            return choice
+    print(
+        f"Holding back {newest}: published {(now - uploaded[newest]).days} days ago, "
+        f"taken after {min_age_days} days with nothing newer.",
+        file=sys.stderr,
+    )
+    return None
 
 
 def resolve(target):
@@ -225,11 +247,16 @@ def main():
     choices.add_argument("--latest", action="store_true")
     choices.add_argument("--target")
     parser.add_argument("--min-age-days", type=int, default=0)
+    parser.add_argument("--max-behind-days", type=int, default=0)
     parser.add_argument("--expect")
     args = parser.parse_args()
-    if args.min_age_days < 0:
-        parser.error("--min-age-days cannot be negative")
-    target = (latest(args.min_age_days) if args.latest else args.target) or current()
+    if args.min_age_days < 0 or args.max_behind_days < 0:
+        parser.error("--min-age-days and --max-behind-days cannot be negative")
+    target = (
+        latest(args.min_age_days, max_behind_days=args.max_behind_days)
+        if args.latest
+        else args.target
+    ) or current()
     changed = prepare(target)
     checksum = digest()
     if args.expect is not None and (not changed or args.expect != checksum):
