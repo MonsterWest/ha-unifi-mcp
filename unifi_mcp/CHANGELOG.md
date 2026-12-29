@@ -1,3 +1,10 @@
+## 0.4.2
+
+- Updates UniFi Network MCP from 0.62.1 to [0.64.1](https://pypi.org/project/unifi-network-mcp/0.64.1/).
+- Tool catalog: 105 read and 113 write operations. No tools added, removed or reclassified.
+- Your Allow writes setting is retained and applies to newly added tools.
+- [Upstream release notes](https://github.com/sirkirby/unifi-mcp/releases)
+
 ## 0.4.1
 
 - Updates UniFi Network MCP from 0.60.2 to [0.62.1](https://pypi.org/project/unifi-network-mcp/0.62.1/).
