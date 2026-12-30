@@ -10,6 +10,15 @@ from aiohttp import web
 
 sys.path.insert(0, "../unifi_mcp")
 import run
+from tool_catalog import effect
+from unifi_mcp_shared.tool_effect import tool_effect
+
+# The release notes repeat upstream's effect rule. Stop if the two ever disagree.
+for item in run.CATALOG["tools"]:
+    upstream = tool_effect(
+        item.get("annotations"), item.get("permission_action"), item.get("risk")
+    )
+    assert effect(item) == upstream, (item["name"], upstream)
 
 changes = []
 logins = []

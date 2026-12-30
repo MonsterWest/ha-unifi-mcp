@@ -1,7 +1,8 @@
 ## 0.4.2
 
 - Updates UniFi Network MCP from 0.62.1 to [0.64.1](https://pypi.org/project/unifi-network-mcp/0.64.1/).
-- Tool catalog: 105 read and 113 write operations. No tools added, removed or reclassified.
+- Tool catalog: 105 read and 113 write operations.
+  - Now disruptive, previously an ordinary change: `unifi_adopt_device`, `unifi_authorize_guest`, `unifi_create_ap_group`, `unifi_create_content_filter`, `unifi_create_dns_record`, `unifi_create_dynamic_dns`, `unifi_create_network`, `unifi_create_oon_policy`, `unifi_create_qos_rule`, `unifi_create_route`, `unifi_create_simple_qos_rule`, `unifi_create_traffic_route`, `unifi_create_voucher`, `unifi_create_wlan`, `unifi_set_client_fixed_ap`, `unifi_set_client_ip_settings`, `unifi_set_device_outdoor_mode`, `unifi_set_jumbo_frames`, `unifi_toggle_oon_policy`, `unifi_toggle_qos_rule_enabled` and 19 more
 - Your Allow writes setting is retained and applies to newly added tools.
 - [Upstream release notes](https://github.com/sirkirby/unifi-mcp/releases)
 

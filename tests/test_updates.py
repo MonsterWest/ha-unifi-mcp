@@ -293,6 +293,61 @@ class CatalogTests(unittest.TestCase):
             update.catalog_notes(BASE, after),
         )
 
+    def test_lists_writes_that_change_effect(self):
+        # The same write, now marked destructive, moves from unifi_change to unifi_disrupt.
+        after = json.loads(json.dumps(BASE))
+        after["tools"][2]["annotations"]["destructiveHint"] = True
+        self.assertEqual(
+            update.catalog_notes(BASE, after),
+            [
+                "- Tool catalog: 2 read and 1 write operations.",
+                "  - Now disruptive, previously an ordinary change: `unifi_rename_device`",
+            ],
+        )
+        self.assertEqual(
+            update.catalog_notes(after, BASE),
+            [
+                "- Tool catalog: 2 read and 1 write operations.",
+                "  - Now an ordinary change, previously disruptive: `unifi_rename_device`",
+            ],
+        )
+
+    def test_effect_change_is_not_listed_for_a_moved_tool_or_a_helper(self):
+        # A read that became a destructive write is listed once, as a write.
+        after = json.loads(json.dumps(BASE))
+        after["tools"][0] = {
+            "name": "unifi_list_devices",
+            "permission_action": "delete",
+            "annotations": {"readOnlyHint": False, "destructiveHint": True},
+        }
+        after["tools"][3]["annotations"]["destructiveHint"] = True
+        self.assertEqual(
+            update.catalog_notes(BASE, after),
+            [
+                "- Tool catalog: 1 read and 2 write operations.",
+                "  - Now a write, previously a read: `unifi_list_devices`",
+            ],
+        )
+
+    def test_effect_rule(self):
+        plain = {"readOnlyHint": False, "destructiveHint": False}
+        cases = [
+            ("read", {"readOnlyHint": True}, "read", None),
+            ("read", {"readOnlyHint": True}, None, None),
+            ("change", plain, "update", "none"),
+            ("change", plain, None, None),
+            ("change", {"readOnlyHint": False}, "create", None),
+            ("change", {"readOnlyHint": True}, "update", "none"),
+            ("disrupt", {"readOnlyHint": False, "destructiveHint": True}, "update", "none"),
+            ("disrupt", plain, "delete", "none"),
+            ("disrupt", plain, "update", "reachability"),
+            ("disrupt", None, None, None),
+        ]
+        for expected, annotations, action, risk in cases:
+            item = {"annotations": annotations, "permission_action": action, "risk": risk}
+            self.assertEqual(update.effect(item), expected, item)
+        self.assertEqual(update.effect({}), "disrupt")
+
     def test_rejects_unexpected_names(self):
         for bad in ("unifi_x`\n- injected", "UNIFI_LIST", "list_devices", "unifi_a b"):
             with self.assertRaises(ValueError):

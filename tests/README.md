@@ -21,6 +21,13 @@ A later run covered the seven-day cap and upstream's move from `unifi_execute` a
 - The smoke test passed three starts on UniFi Network MCP 0.60.2 and again on 0.62.1, installed from a rehearsed lock. On 0.62.1 it checked that each helper refuses a tool of another effect before anything reaches the gateway. The previous test failed on 0.62.1, as expected.
 - The Docker image was not built in this run.
 
+A later run covered writes that move between an ordinary change and a disruptive one, on UniFi Network MCP 0.64.1 with Python 3.13.18, and Home Assistant's client on Python 3.14.6.
+
+- Twenty updater tests passed without network access.
+- The smoke test passed three starts. It now compares the copied effect rule with the installed package on all 224 tools. The copy also matched the ten rule cases upstream ships in `tool_effect_cases.json`.
+- Given the 0.62.1 and 0.64.1 manifests, the updater listed 39 writes that became disruptive. The published 0.4.2 entry had reported no reclassified tools and is corrected.
+- Wheel resolution for both architectures, pip-audit and the Docker image were not run here. The dependency lock is unchanged.
+
 From a clean checkout on Linux with Python 3.13, uv, Docker and OpenSSL use `bash scripts/check.sh`. The read-only audit subset is `AUDIT_ONLY=1 bash scripts/check.sh`. Tests bind loopback ports 13337, 15443 and 15444. They skip UID changes for the local test server.
 
 The [initial GitHub verification job](https://github.com/MonsterWest/ha-unifi-mcp/actions/runs/50451611979) passed, including the Docker build and import check. An actual automated upgrade, ARM runtime, OAuth and live gateway operations require separate deployment verification. The Actions workflow runs the Docker build before publishing a candidate.
