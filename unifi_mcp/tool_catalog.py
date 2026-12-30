@@ -27,3 +27,26 @@ def classify(catalog):
     }
     helpers = {item["name"] for item in catalog["tools"]} - domain
     return reads, domain - reads, helpers
+
+
+def effect(item):
+    """Return what upstream lets a tool do: "read", "change" or "disrupt".
+
+    Upstream's helpers run a tool only under its own effect: unifi_change refuses
+    a disruptive tool and unifi_disrupt refuses an ordinary change. This repeats
+    upstream's rule (unifi_mcp_shared.tool_effect) so the release notes can apply
+    it to a manifest read from a wheel that is never installed. The smoke test
+    compares the two on the installed package.
+    """
+    hints = item.get("annotations") or {}
+    action = item.get("permission_action")
+    destructive = hints.get("destructiveHint")
+    if hints.get("readOnlyHint") is True and action in (None, "read"):
+        return "read"
+    if (
+        action == "delete"
+        or destructive is True
+        or item.get("risk") not in (None, "none")
+    ):
+        return "disrupt"
+    return "change" if destructive is False or action is not None else "disrupt"

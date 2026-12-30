@@ -15,7 +15,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1] / "unifi_mcp"
 sys.path.insert(0, str(APP))
-from tool_catalog import NAME, classify  # noqa: E402
+from tool_catalog import NAME, classify, effect  # noqa: E402
 
 LOCK = APP / "requirements.txt"
 CONFIG = APP / "config.yaml"
@@ -27,6 +27,11 @@ MANIFEST = "unifi_network_mcp/tools_manifest.json"
 MAX_BYTES = 20_000_000
 MAX_LISTED = 20
 SETTLE_DAYS = 1
+EFFECTS = {
+    "read": "a read for the helper tools",
+    "change": "an ordinary change",
+    "disrupt": "disruptive",
+}
 SEMVER = r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})"
 
 
@@ -205,6 +210,19 @@ def catalog_notes(before, after):
         listed(
             f"Now a {to}, previously a {was}",
             {n for n in moved if (old[n], new[n]) == (was, to)},
+        )
+    # A write that changes effect moves between unifi_change and unifi_disrupt.
+    was_effect = {item["name"]: effect(item) for item in before["tools"]}
+    now_effect = {item["name"]: effect(item) for item in after["tools"]}
+    shifted = {
+        n
+        for n in old.keys() & new.keys()
+        if old[n] == new[n] == "write" and was_effect[n] != now_effect[n]
+    }
+    for was, to in sorted({(was_effect[n], now_effect[n]) for n in shifted}):
+        listed(
+            f"Now {EFFECTS[to]}, previously {EFFECTS[was]}",
+            {n for n in shifted if (was_effect[n], now_effect[n]) == (was, to)},
         )
     if not changes:
         return [summary + " No tools added, removed or reclassified."]
